@@ -8,6 +8,7 @@
 - August 2026: 4.8 hours
 - September 2026: 2.9 hours
 - October 2026: 1.6 hours
+- December 2026: 2.0 hours
 
 ## 📈 Chart
 
@@ -20,4 +21,5 @@ pie
     "Aug 2026" : 4.8
     "Sep 2026" : 2.9
     "Oct 2026" : 1.6
+    "Dec 2026" : 2.0
 ```
