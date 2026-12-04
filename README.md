@@ -10,7 +10,7 @@ Hourly rate: 17,00 €
 - August 2026: 4.8 hours — 81,75 €
 - September 2026: 2.9 hours — 50,06 €
 - October 2026: 1.6 hours — 26,79 €
-- December 2026: 5.1 hours — 86,14 €
+- December 2026: 5.3 hours — 90,66 €
 
 ## 📈 Chart
 
@@ -23,5 +23,5 @@ pie
     "Aug 2026" : 4.8
     "Sep 2026" : 2.9
     "Oct 2026" : 1.6
-    "Dec 2026" : 5.1
+    "Dec 2026" : 5.3
 ```
