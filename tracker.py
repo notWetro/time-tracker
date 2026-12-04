@@ -9,6 +9,8 @@ import curses
 import time
 
 DATA_FILE = "timetracker.json"
+HOURLY_RATE = 17.0
+
 
 # ----------------------
 # Data Layer
@@ -21,12 +23,12 @@ def get_data_path():
 def load_data():
     if not os.path.exists(DATA_FILE):
         return {"sessions": []}
-    with open(DATA_FILE, "r") as f:
+    with open(DATA_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def save_data(data):
-    with open(DATA_FILE, "w") as f:
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
 
@@ -39,9 +41,9 @@ def now():
 # ----------------------
 
 def get_active_session(data):
-    for s in reversed(data["sessions"]):
-        if s.get("end") is None:
-            return s
+    for session in reversed(data["sessions"]):
+        if session.get("end") is None:
+            return session
     return None
 
 
@@ -82,28 +84,47 @@ def add_time(minutes):
 
 
 def calculate_summary(period="day"):
+    """Calculate tracked time for the current day, ISO week, or month.
+
+    An active session is included up to the current moment, so the TUI
+    and earnings update while the timer is running.
+    """
     data = load_data()
     now_dt = now()
-
     total = datetime.timedelta()
 
-    for s in data["sessions"]:
-        if not s.get("end"):
-            continue
-
-        start = datetime.datetime.fromisoformat(s["start"])
-        end = datetime.datetime.fromisoformat(s["end"])
+    for session in data["sessions"]:
+        start = datetime.datetime.fromisoformat(session["start"])
+        end = (
+            datetime.datetime.fromisoformat(session["end"])
+            if session.get("end")
+            else now_dt
+        )
 
         if period == "day" and start.date() != now_dt.date():
             continue
-        if period == "week" and start.isocalendar()[1] != now_dt.isocalendar()[1]:
-            continue
-        if period == "month" and start.month != now_dt.month:
-            continue
+
+        if period == "week":
+            if start.isocalendar()[:2] != now_dt.isocalendar()[:2]:
+                continue
+
+        if period == "month":
+            if (start.year, start.month) != (now_dt.year, now_dt.month):
+                continue
 
         total += (end - start)
 
     return total
+
+
+def calculate_earnings(td):
+    hours = td.total_seconds() / 3600
+    return hours * HOURLY_RATE
+
+
+def format_money(amount):
+    # German number formatting, e.g. 1.234,56 €
+    return f"{amount:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 # ----------------------
@@ -114,30 +135,32 @@ def generate_readme():
     data = load_data()
     monthly = {}
 
-    for s in data["sessions"]:
-        if not s.get("end"):
+    for session in data["sessions"]:
+        if not session.get("end"):
             continue
 
-        start = datetime.datetime.fromisoformat(s["start"])
-        end = datetime.datetime.fromisoformat(s["end"])
+        start = datetime.datetime.fromisoformat(session["start"])
+        end = datetime.datetime.fromisoformat(session["end"])
 
-        key = start.strftime("%Y-%m")  # z.B. 2026-04
+        key = start.strftime("%Y-%m")
         monthly.setdefault(key, datetime.timedelta())
         monthly[key] += (end - start)
 
-    # sortieren
     sorted_months = sorted(monthly.items())
 
     lines = []
     lines.append("# ⏱ Work Time Tracker\n")
+    lines.append(f"Hourly rate: {format_money(HOURLY_RATE)}\n")
     lines.append("## 📊 Monthly Summary\n")
 
     for month, td in sorted_months:
         hours = td.total_seconds() / 3600
+        earnings = calculate_earnings(td)
         readable = datetime.datetime.strptime(month, "%Y-%m").strftime("%B %Y")
-        lines.append(f"- {readable}: {hours:.1f} hours")
+        lines.append(
+            f"- {readable}: {hours:.1f} hours — {format_money(earnings)}"
+        )
 
-    # Mermaid Chart
     lines.append("\n## 📈 Chart\n")
     lines.append("```mermaid")
     lines.append("pie")
@@ -150,7 +173,7 @@ def generate_readme():
 
     lines.append("```")
 
-    with open("README.md", "w") as f:
+    with open("README.md", "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
     print("README updated")
@@ -176,9 +199,8 @@ def tui(stdscr):
     input_buffer = ""
 
     while True:
-        stdscr.clear()
+        stdscr.erase()
         data = load_data()
-
         active = get_active_session(data)
 
         day = calculate_summary("day")
@@ -197,10 +219,19 @@ def tui(stdscr):
         else:
             stdscr.addstr(3, 2, "Status: STOPPED")
 
-        # Stats
-        stdscr.addstr(6, 2, f"Today : {format_td(day)}")
-        stdscr.addstr(7, 2, f"Week  : {format_td(week)}")
-        stdscr.addstr(8, 2, f"Month : {format_td(month)}")
+        # Time and estimated earnings
+        stdscr.addstr(
+            6, 2,
+            f"Today : {format_td(day)}    |    {format_money(calculate_earnings(day))}"
+        )
+        stdscr.addstr(
+            7, 2,
+            f"Week  : {format_td(week)}    |    {format_money(calculate_earnings(week))}"
+        )
+        stdscr.addstr(
+            8, 2,
+            f"Month : {format_td(month)}    |    {format_money(calculate_earnings(month))}"
+        )
 
         # Controls
         stdscr.addstr(10, 2, "Controls:")
@@ -213,14 +244,15 @@ def tui(stdscr):
         else:
             stdscr.addstr(14, 2, "Press 'a' to add custom minutes")
 
-        # File path
-        stdscr.addstr(16, 2, f"Data: {get_data_path()}")
+        # File path and hourly rate
+        stdscr.addstr(16, 2, f"Hourly rate: {format_money(HOURLY_RATE)}")
+        stdscr.addstr(17, 2, f"Data: {get_data_path()}")
 
         stdscr.refresh()
 
         try:
             key = stdscr.getch()
-        except:
+        except curses.error:
             key = -1
 
         if key == -1:
@@ -236,19 +268,19 @@ def tui(stdscr):
             elif key == 27:  # ESC
                 input_mode = False
                 input_buffer = ""
-            elif key in (8, 127):  # backspace
+            elif key in (8, 127, curses.KEY_BACKSPACE):
                 input_buffer = input_buffer[:-1]
-            elif chr(key).isdigit():
+            elif 0 <= key <= 255 and chr(key).isdigit():
                 input_buffer += chr(key)
             continue
 
-        if key == ord('q'):
+        if key == ord("q"):
             break
-        elif key == ord('s'):
+        elif key == ord("s"):
             start_session()
-        elif key == ord('e'):
+        elif key == ord("e"):
             stop_session()
-        elif key == ord('a'):
+        elif key == ord("a"):
             input_mode = True
 
 
@@ -266,20 +298,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path == "/start":
-            start_session()
-            self._send_json({"status": "started"})
+            self._send_json({"status": start_session().lower()})
         elif self.path == "/stop":
-            stop_session()
-            self._send_json({"status": "stopped"})
+            self._send_json({"status": stop_session().lower()})
         else:
             self.send_response(404)
             self.end_headers()
 
     def _send_json(self, data):
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.end_headers()
-        self.wfile.write(json.dumps(data).encode())
+        self.wfile.write(json.dumps(data).encode("utf-8"))
 
 
 def run_server(port=8000):

@@ -1,14 +1,16 @@
 # ⏱ Work Time Tracker
 
+Hourly rate: 17,00 €
+
 ## 📊 Monthly Summary
 
-- April 2026: 3.1 hours
-- June 2026: 6.0 hours
-- July 2026: 7.5 hours
-- August 2026: 4.8 hours
-- September 2026: 2.9 hours
-- October 2026: 1.6 hours
-- December 2026: 5.1 hours
+- April 2026: 3.1 hours — 53,05 €
+- June 2026: 6.0 hours — 102,47 €
+- July 2026: 7.5 hours — 127,03 €
+- August 2026: 4.8 hours — 81,75 €
+- September 2026: 2.9 hours — 50,06 €
+- October 2026: 1.6 hours — 26,79 €
+- December 2026: 5.1 hours — 86,14 €
 
 ## 📈 Chart
 
